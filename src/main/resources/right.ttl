@@ -1,0 +1,20 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix : <http:/local/>.
+
+:bothSame a skos:Concept ;
+    :hasNested [
+                   a :littleSomething;
+                   :hasNested [
+                                  a :littleSomethingElse
+                              ] ;
+               ].
+
+:rightChanged a skos:ConceptScheme .
+
+:rightOnly  a skos:Concept ;
+    :hasNested [
+                   a :littleSomething;
+                   :hasNested [
+                                  a :littleSomethingElse
+                              ] ;
+               ].
