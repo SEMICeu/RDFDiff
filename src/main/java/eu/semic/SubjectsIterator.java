@@ -1,4 +1,6 @@
 package eu.semic;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Iterator;
 
 import org.eclipse.rdf4j.model.IRI;
@@ -10,7 +12,10 @@ import org.eclipse.rdf4j.repository.RepositoryConnection;
 // This is a convenience wrapper for giving emitting one subject at a time, in order.
 public class SubjectsIterator implements Iterator<IRI> {
     private int offset = 0;
+    private IRI next;
     private final RepositoryConnection connection;
+
+    Deque<IRI> queue = new ArrayDeque<>();
 
     public SubjectsIterator(RepositoryConnection connection) {
         this.connection = connection;
@@ -18,7 +23,8 @@ public class SubjectsIterator implements Iterator<IRI> {
 
     @Override
     public boolean hasNext() {
-        IRI next = nextSubject();
+        if (next == null)
+            next = nextSubject();
         if (next == null) {
             return false;
         }
@@ -27,16 +33,18 @@ public class SubjectsIterator implements Iterator<IRI> {
 
     @Override
     public IRI next() {
-        IRI next = nextSubject();
+        IRI _next = next;
+        next = null;
         offset++;
-        return next;
+        return _next;
     }
 
     private IRI nextSubject() {
         // The offset approach should be replaced by a cursor where possible.
-        // If a cursor implementation isn't feasible, fetching a few hundred subjects at a time
-        // and caching them on this class is probably a good idea to reduce round trips to the db.
-        IRI iri = null;
+        next = queue.pollFirst();
+        if (next != null)
+            return next;
+
         String queryString = """
         SELECT DISTINCT ?s
         WHERE {
@@ -44,7 +52,7 @@ public class SubjectsIterator implements Iterator<IRI> {
             FILTER(isIRI(?s))
         }
         ORDER BY ?s
-        LIMIT 1""" +
+        LIMIT 250""" +
                 "\n OFFSET " + this.offset;
 
         TupleQuery query = this.connection.prepareTupleQuery(queryString);
@@ -52,10 +60,10 @@ public class SubjectsIterator implements Iterator<IRI> {
         try (TupleQueryResult result = query.evaluate()) {
             // we just iterate over all solutions in the result...
             for (BindingSet solution : result) {
-                iri = (IRI) solution.getValue("s");
+                queue.add((IRI) solution.getValue("s"));
             }
         }
 
-        return iri;
+        return queue.pollFirst();
     }
 }
